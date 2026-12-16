@@ -54,7 +54,14 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent);
 input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 .fld{display:flex;flex-direction:column;gap:6px;min-width:0}
 .fld>span,.lbl{font-size:14px;font-weight:600;color:var(--muted)}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.row2>*{min-width:0}
+/* iOS date inputs have an intrinsic width that can push past the card: size them like any other field */
+input[type=date]{display:block;-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+/* solid strip behind the status bar / notch (page extends under it with viewport-fit=cover) */
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--bg);z-index:90;pointer-events:none}
+body:has(#editor:not([hidden]))::before{background:var(--surface)}
 .stack{display:flex;flex-direction:column;gap:14px}
 
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:12px;
