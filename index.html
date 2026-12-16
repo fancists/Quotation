@@ -521,7 +521,7 @@ function calcTotals(q) {
   let vat = 0, total = base;
   if (q.vatMode === 'ex') { vat = r2(base * 0.07); total = r2(base + vat); }
   else if (q.vatMode === 'inc') { vat = r2(base - base / 1.07); total = base; }
-  return { sub, disc, base, vat, total, pending, vatMode: q.vatMode };
+  return { sub, disc, base, vat, total, pending, vatMode: q.vatMode, pre: r2(base - vat) };
 }
 function areaText(prov, amp, tam) {
   if (prov === 'กรุงเทพมหานคร') return [tam ? 'แขวง' + tam : '', amp, prov].filter(Boolean).join(' ');
@@ -1013,7 +1013,8 @@ function paintTotals() {
   $('tbL').textContent = onlyOpt ? 'ยังไม่ได้เลือกตัวเลือกราคา' : 'ยอดรวมสุทธิ · ' + cur.items.length + ' รายการ';
   const rows = [['รวมเป็นเงิน', money(t.sub)]];
   if (t.disc > 0) rows.push(['หักส่วนลด', '−' + money(t.disc)]);
-  if (t.vatMode !== 'none') rows.push([t.vatMode === 'inc' ? 'ภาษีมูลค่าเพิ่ม 7% (รวมในราคาแล้ว)' : 'ภาษีมูลค่าเพิ่ม 7%', money(t.vat)]);
+  if (t.vatMode === 'inc') rows.push(['มูลค่าก่อนภาษี', money(t.pre)]);
+  if (t.vatMode !== 'none') rows.push(['ภาษีมูลค่าเพิ่ม 7%', money(t.vat)]);
   $('sumBox').innerHTML = rows.map(r => '<div class="ln"><span>' + r[0] + '</span><b class="num">' + r[1] + '</b></div>').join('') +
     '<div class="ln grand"><span>ยอดรวมสุทธิ</span><span class="num">' + money(t.total) + '</span></div>' +
     '<div class="baht">(' + bahtText(t.total) + ')</div>' + (t.pending > 0 ? '<p class="hint" style="margin-top:8px">ยอดนี้ยังไม่รวม ' + t.pending + ' รายการที่ให้เลือกราคา</p>' : '');
@@ -1067,7 +1068,8 @@ function paperHTML(q) {
     '<table><thead><tr><th class="c" style="width:38px">#</th>' + (noCode ? '' : '<th style="width:78px">รหัส</th>') + '<th>รายการ</th><th class="r" style="width:64px">จำนวน</th><th class="r" style="width:100px">ราคา/หน่วย</th><th class="r" style="width:112px">จำนวนเงิน</th></tr></thead><tbody>' + rows + '</tbody></table>' +
     '<div class="foot"><div class="note">' + (q.note.trim() ? '<div class="cap">หมายเหตุ</div><div class="tx">' + esc(q.note) + '</div>' : '') + '</div>' +
     '<div class="tot">' + (onlyOpt ? '' : '<div class="ln"><span>รวมเป็นเงิน</span><span>' + money(t.sub) + '</span></div>' + (t.disc > 0 ? '<div class="ln"><span>หักส่วนลด</span><span>−' + money(t.disc) + '</span></div>' : '') +
-      (t.vatMode !== 'none' ? '<div class="ln"><span>ภาษีมูลค่าเพิ่ม 7%' + (t.vatMode === 'inc' ? ' (รวมในราคาแล้ว)' : '') + '</span><span>' + money(t.vat) + '</span></div>' : '') +
+      (t.vatMode === 'inc' ? '<div class="ln"><span>มูลค่าก่อนภาษี</span><span>' + money(t.pre) + '</span></div>' : '') +
+      (t.vatMode !== 'none' ? '<div class="ln"><span>ภาษีมูลค่าเพิ่ม 7%</span><span>' + money(t.vat) + '</span></div>' : '') +
       '<div class="ln grand"><span>ยอดรวมสุทธิ</span><span>' + money(t.total) + '</span></div><div class="baht">(' + bahtText(t.total) + ')</div>') + (pendTxt ? '<div class="pend">' + pendTxt + '</div>' : '') + '</div></div>' +
     signHTML(q, S);
 
