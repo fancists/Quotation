@@ -300,7 +300,11 @@ label.btn input{display:none}
 #paper tr.th td{border-bottom:none;padding-bottom:4px}
 #paper tr.to td{border-bottom:1px dashed #e2e8e7;padding-top:4px;padding-bottom:4px}
 #paper tr.to.last td{border-bottom:1px solid #e2e8e7;padding-bottom:9px}
+#paper tr.to td{background:#f6faf9;vertical-align:baseline}
+#paper tr.to td.tl{padding-left:22px;color:#55676d;font-size:13px}
 #paper tr.to.on td{background:#d8f0eb;color:#0b4f4a;font-weight:700}
+#paper tr.th td{font-weight:600}
+#paper tr.th td .sub{font-weight:400}
 #paper .foot{display:flex;justify-content:space-between;gap:28px}
 #paper .note{flex:1;font-size:13px;min-width:0}
 #paper .note .tx{white-space:pre-line;color:#55676d;line-height:1.55}
@@ -429,6 +433,13 @@ label.btn input{display:none}
               <button type="button" data-v="inc" aria-pressed="false">ราคารวม VAT</button>
             </div>
           </div>
+          <div class="fld"><span class="lbl">ยอดรวมท้ายใบเสนอราคา</span>
+            <div class="seg" id="segTot" role="group" aria-label="แสดงยอดรวมท้ายใบ">
+              <button type="button" data-v="1" aria-pressed="true">แสดงยอดรวม</button>
+              <button type="button" data-v="0" aria-pressed="false">ไม่แสดงยอดรวม</button>
+            </div>
+            <p class="hint" id="totHint"></p>
+          </div>
         </div>
       </div>
 
@@ -523,6 +534,13 @@ const selOK = it => Number.isInteger(it.sel) && it.sel >= 0 && !!(hasTiers(it) &
 function itemAmt(it) {
   if (hasTiers(it)) return selOK(it) ? r2(num(it.tiers[it.sel].qty) * num(it.tiers[it.sel].price)) : 0;
   return r2(num(it.qty) * num(it.price));
+}
+const hideTot = (q, t) => !!q.noTotal || (t.pending > 0 && t.sub === 0);
+function paintTotHint() {
+  const el = $('totHint'); if (!el || !cur) return;
+  const tiered = (cur.items || []).some(hasTiers);
+  el.textContent = cur.noTotal ? 'ซ่อนยอดรวมท้ายใบ ตัวเลขรายบรรทัดยังแสดงอยู่ และส่วนลดจะไม่แสดงในเอกสาร'
+    : tiered ? 'มีรายการให้ลูกค้าเลือกราคา แนะนำเลือก "ไม่แสดงยอดรวม" เพราะยอดรวมจะไม่ตรงกับตัวเลือกที่ลูกค้าเลือก' : '';
 }
 function calcTotals(q) {
   const sub = r2((q.items || []).reduce((a, it) => a + itemAmt(it), 0));
@@ -822,7 +840,7 @@ function fillInfo() {
   $('moreCust').open = !!cur.cEmail;
   $('qNo').value = cur.no; $('qDate').value = cur.date; $('dueDate').value = cur.dueDate || ''; dateHints($('v-info')); $('qNote').value = cur.note; $('qBy').value = cur.signer;
   $('creditDays').value = cur.creditDays; $('disc').value = cur.disc;
-  paintSeg('segPay', cur.payType); paintSeg('segPaid', cur.paid ? '1' : '0'); paintSeg('segVat', cur.vatMode); paintPay(); paintNoteChips(); paintSig(); $('custSug').innerHTML = ''; $('zipSug').innerHTML = '';
+  paintSeg('segPay', cur.payType); paintSeg('segPaid', cur.paid ? '1' : '0'); paintSeg('segVat', cur.vatMode); paintSeg('segTot', cur.noTotal ? '0' : '1'); paintPay(); paintNoteChips(); paintSig(); $('custSug').innerHTML = ''; $('zipSug').innerHTML = '';
 }
 function paintSeg(id, v) { $(id).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v))); }
 function paintPay() {
@@ -843,6 +861,7 @@ $('creditDays').addEventListener('input', e => { cur.creditDays = e.target.value
 $('disc').addEventListener('input', e => { cur.disc = e.target.value; touch(); });
 $('segPaid').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cur.paid = b.dataset.v === '1'; paintSeg('segPaid', b.dataset.v); touch(); });
 $('segPay').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cur.payType = b.dataset.v; paintSeg('segPay', cur.payType); paintPay(); touch(); });
+$('segTot').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cur.noTotal = b.dataset.v === '0'; paintSeg('segTot', b.dataset.v); touch(); });
 $('segVat').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cur.vatMode = b.dataset.v; paintSeg('segVat', cur.vatMode); touch(); });
 $('creditChips').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; cur.creditDays = b.dataset.d; $('creditDays').value = cur.creditDays; paintPay(); touch(); });
 $('noteChips').addEventListener('click', e => {
@@ -1019,9 +1038,9 @@ function paintTotals() {
     $('billSum').innerHTML = '<div class="ln grand"><span>รวมทั้งสิ้น</span><span class="num">' + money(t) + '</span></div><div class="baht">(' + bahtText(t) + ')</div>';
     return;
   }
-  const t = calcTotals(cur), onlyOpt = t.pending > 0 && t.sub === 0;
-  $('tbV').textContent = onlyOpt ? 'เลือกราคา' : money(t.total) + ' ฿';
-  $('tbL').textContent = onlyOpt ? 'ยังไม่ได้เลือกตัวเลือกราคา' : 'ยอดรวมสุทธิ · ' + cur.items.length + ' รายการ';
+  const t = calcTotals(cur), onlyOpt = t.pending > 0 && t.sub === 0; paintTotHint();
+  $('tbV').textContent = cur.noTotal ? 'ซ่อนยอดรวม' : onlyOpt ? 'เลือกราคา' : money(t.total) + ' ฿';
+  $('tbL').textContent = cur.noTotal ? 'ไม่แสดงยอดรวมในเอกสาร · ' + cur.items.length + ' รายการ' : onlyOpt ? 'ยังไม่ได้เลือกตัวเลือกราคา' : 'ยอดรวมสุทธิ · ' + cur.items.length + ' รายการ';
   const rows = [['รวมเป็นเงิน', money(t.sub)]];
   if (t.disc > 0) rows.push(['หักส่วนลด', '−' + money(t.disc)]);
   if (t.vatMode === 'inc') rows.push(['มูลค่าก่อนภาษี', money(t.pre)]);
@@ -1064,13 +1083,13 @@ function paperHTML(q) {
     const sub = it.detail ? '<div class="sub">' + esc(it.detail) + '</div>' : '';
     const desc = (esc(it.desc) || '-') + sub;
     if (!hasTiers(it)) return '<tr><td class="c">' + (i + 1) + '</td>' + (noCode ? '' : '<td>' + esc(it.code) + '</td>') + '<td>' + desc + '</td><td class="r">' + qtyFmt(num(it.qty)) + '</td><td class="r">' + money(num(it.price)) + '</td><td class="r">' + money(itemAmt(it)) + '</td></tr>';
-    return '<tr class="th"><td class="c">' + (i + 1) + '</td>' + (noCode ? '' : '<td>' + esc(it.code) + '</td>') + '<td colspan="' + (noCode ? 4 : 4) + '">' + desc + '</td></tr>' +
+    return '<tr class="th"><td class="c">' + (i + 1) + '</td>' + (noCode ? '' : '<td>' + esc(it.code) + '</td>') + '<td colspan="4">' + desc + '<div class="sub">เลือกจำนวนที่ต้องการ 1 ตัวเลือก</div></td></tr>' +
       it.tiers.map((tr, j) => { const on = selOK(it) && it.sel === j;
-        return '<tr class="to' + (j === it.tiers.length - 1 ? ' last' : '') + (on ? ' on' : '') + '"><td colspan="' + span + '"></td><td class="r">' + qtyFmt(num(tr.qty)) + '</td><td class="r">' + money(num(tr.price)) + '</td><td class="r">' + (on ? '✓ ' : '') + money(num(tr.qty) * num(tr.price)) + '</td></tr>'; }).join('');
+        return '<tr class="to' + (j === it.tiers.length - 1 ? ' last' : '') + (on ? ' on' : '') + '">' + '<td></td>'.repeat(span - 1) + '<td class="tl">ตัวเลือก ' + (j + 1) + (on ? ' (ลูกค้าเลือก)' : '') + '</td><td class="r">' + qtyFmt(num(tr.qty)) + '</td><td class="r">' + money(num(tr.price)) + '</td><td class="r">' + (on ? '✓ ' : '') + money(num(tr.qty) * num(tr.price)) + '</td></tr>'; }).join('');
   }).join('');
-  const onlyOpt = t.pending > 0 && t.sub === 0;
-  const pendTxt = t.pending > 0 && !onlyOpt ? '* ยอดรวมนี้ยังไม่รวมรายการที่ให้เลือกราคา'
-    : onlyOpt && t.vatMode !== 'none' ? (t.vatMode === 'inc' ? '* ราคาข้างต้นรวมภาษีมูลค่าเพิ่ม 7% แล้ว' : '* ราคาข้างต้นยังไม่รวมภาษีมูลค่าเพิ่ม 7%') : '';
+  const onlyOpt = hideTot(q, t);
+  const vatNote = t.vatMode === 'none' ? '' : t.vatMode === 'inc' ? '* ราคาข้างต้นรวมภาษีมูลค่าเพิ่ม 7% แล้ว' : '* ราคาข้างต้นยังไม่รวมภาษีมูลค่าเพิ่ม 7%';
+  const pendTxt = onlyOpt ? vatNote : t.pending > 0 ? '* ยอดรวมนี้ยังไม่รวมรายการที่ให้เลือกราคา' : '';
   const pay = q.payType === 'credit' ? 'เครดิต ' + (parseInt(q.creditDays) || 0) + ' วัน' : 'เงินสด';
   return '<div class="ph"><div><div class="sn">' + (S.sName ? esc(S.sName) : '<span class="ghost">(ตั้งชื่อบริษัทที่หน้ารายการ → ตั้งค่า)</span>') + '</div><div class="sm">' + esc(S.sMeta) + '</div></div>' +
     '<div class="pt"><div class="t"' + (docOf(q.type).name.length > 14 ? ' style="font-size:22px"' : '') + '>' + esc(docOf(q.type).name) + '</div><div class="e">' + esc(docOf(q.type).en) + '</div><div class="no">เลขที่ ' + esc(q.no) + '</div></div></div>' +
@@ -1169,7 +1188,7 @@ function messageText() {
     const t = billTotal(cur.bills);
     return 'เรียน ' + (cur.cName.trim() || 'ลูกค้า') + '\n\nขอวางบิลตามเอกสารเลขที่ ' + cur.no + ' ลงวันที่ ' + fmtDate(cur.date) + '\nรวม ' + cur.bills.length + ' ใบ ยอดรวม ' + money(t) + ' บาท (' + bahtText(t) + ')\nกำหนดรับชำระ ' + fmtDate(cur.dueDate) + '\n\nขอแสดงความนับถือ\n' + (cur.signer.trim() || DB.settings.sName || '');
   }
-  const t = calcTotals(cur), onlyOpt = t.pending > 0 && t.sub === 0;
+  const t = calcTotals(cur), onlyOpt = hideTot(cur, t);
   const pay = cur.payType === 'credit' ? 'เครดิต ' + (parseInt(cur.creditDays) || 0) + ' วัน' : 'เงินสด';
   return 'เรียน ' + (cur.cName.trim() || 'ลูกค้า') + '\n\nขอเสนอราคาตามใบเสนอราคาเลขที่ ' + cur.no + ' ลงวันที่ ' + fmtDate(cur.date) + '\n' +
     (onlyOpt ? '' : 'ยอดรวมสุทธิ ' + money(t.total) + ' บาท (' + bahtText(t.total) + ')\n') + 'การชำระเงิน: ' + pay + '\n\nขอแสดงความนับถือ\n' + (cur.signer.trim() || DB.settings.sName || '');
